@@ -1,11 +1,76 @@
 import { useState } from "react";
+import axios from "axios";
 import "./App.css";
+
+const API = "http://localhost:8080";
 
 function App() {
   const [page, setPage] = useState("home");
 
+  // Login states
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+
+  // Register states
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [message, setMessage] = useState("");
+
+  // REGISTER
+  const handleRegister = async () => {
+    try {
+      const response = await axios.post(`${API}/api/users/register`, {
+        name,
+        email,
+        phone,
+        address,
+        password,
+        role: "USER",
+        status: "ACTIVE"
+      });
+
+      console.log("Register Response:", response.data);
+
+      setMessage("Registration successful! Please login.");
+      setPage("login");
+
+    } catch (error) {
+      console.error("Register Error:", error);
+      setMessage(
+        error.response?.data?.message ||
+        "Registration failed. Please check backend."
+      );
+    }
+  };
+
+  // LOGIN
+  const handleLogin = async () => {
+    try {
+      const response = await axios.post(`${API}/api/users/login`, {
+        email: loginEmail,
+        password: loginPassword
+      });
+
+      console.log("Login Response:", response.data);
+
+      setMessage("Login successful! 🎉");
+
+    } catch (error) {
+      console.error("Login Error:", error);
+      setMessage(
+        error.response?.data?.message ||
+        "Login failed. Please check email and password."
+      );
+    }
+  };
+
   return (
     <div>
+
       {/* NAVBAR */}
       <nav className="navbar">
         <div className="logo">🐾 Pet Adoption</div>
@@ -18,6 +83,13 @@ function App() {
           <button onClick={() => setPage("register")}>Register</button>
         </div>
       </nav>
+
+      {/* MESSAGE */}
+      {message && (
+        <div className="message">
+          {message}
+        </div>
+      )}
 
       {/* HOME PAGE */}
       {page === "home" && (
@@ -44,7 +116,6 @@ function App() {
 
           <div className="pet-grid">
 
-            {/* BUDDY */}
             <div className="pet-card">
               <img
                 src="/images/buddy.jpg"
@@ -52,13 +123,11 @@ function App() {
               />
 
               <h3>Buddy</h3>
-
               <p>Friendly Dog</p>
 
               <button>View Details</button>
             </div>
 
-            {/* MILO */}
             <div className="pet-card">
               <img
                 src="/images/milo.jpg"
@@ -66,13 +135,11 @@ function App() {
               />
 
               <h3>Milo</h3>
-
               <p>Playful Cat</p>
 
               <button>View Details</button>
             </div>
 
-            {/* ROCKY */}
             <div className="pet-card">
               <img
                 src="/images/rocky.jpg"
@@ -80,7 +147,6 @@ function App() {
               />
 
               <h3>Rocky</h3>
-
               <p>Active Dog</p>
 
               <button>View Details</button>
@@ -99,14 +165,21 @@ function App() {
           <input
             type="email"
             placeholder="Enter Email"
+            value={loginEmail}
+            onChange={(e) => setLoginEmail(e.target.value)}
           />
 
           <input
             type="password"
             placeholder="Enter Password"
+            value={loginPassword}
+            onChange={(e) => setLoginPassword(e.target.value)}
           />
 
-          <button className="main-btn">
+          <button
+            className="main-btn"
+            onClick={handleLogin}
+          >
             Login
           </button>
 
@@ -129,29 +202,42 @@ function App() {
           <input
             type="text"
             placeholder="Full Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
           />
 
           <input
             type="email"
             placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
           />
 
           <input
             type="text"
             placeholder="Phone Number"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
           />
 
           <input
             type="text"
             placeholder="Address"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
           />
 
           <input
             type="password"
             placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
           />
 
-          <button className="main-btn">
+          <button
+            className="main-btn"
+            onClick={handleRegister}
+          >
             Register
           </button>
 

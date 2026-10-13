@@ -1,39 +1,30 @@
 package com.petcare.user_service.entity;
 
-import jakarta.persistence.*;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
-
 import java.time.LocalDateTime;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
 @Entity
-@Table(name = "users")
 public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank(message = "Name is required")
     private String name;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Enter a valid email")
-    @Column(unique = true, nullable = false)
     private String email;
 
-    @NotBlank(message = "Password is required")
-    @Size(min = 6, message = "Password must be at least 6 characters")
-    @Column(nullable = false)
-    private String password;
-
-    @Pattern(
-        regexp = "^[0-9]{10}$",
-        message = "Phone must contain exactly 10 digits"
-    )
     private String phone;
+
+    private String address;
+
+    private String password;
 
     @Enumerated(EnumType.STRING)
     private Role role;
@@ -43,23 +34,10 @@ public class User {
 
     private LocalDateTime createdAt;
 
-    // Default Constructor
+
     public User() {
     }
 
-    // Parameterized Constructor
-    public User(String name, String email, String password, String phone,
-                Role role, UserStatus status, LocalDateTime createdAt) {
-        this.name = name;
-        this.email = email;
-        this.password = password;
-        this.phone = phone;
-        this.role = role;
-        this.status = status;
-        this.createdAt = createdAt;
-    }
-
-    // Getters and Setters
 
     public Long getId() {
         return id;
@@ -69,6 +47,7 @@ public class User {
         this.id = id;
     }
 
+
     public String getName() {
         return name;
     }
@@ -76,6 +55,7 @@ public class User {
     public void setName(String name) {
         this.name = name;
     }
+
 
     public String getEmail() {
         return email;
@@ -85,13 +65,6 @@ public class User {
         this.email = email;
     }
 
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
-    }
 
     public String getPhone() {
         return phone;
@@ -101,6 +74,25 @@ public class User {
         this.phone = phone;
     }
 
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+
     public Role getRole() {
         return role;
     }
@@ -109,6 +101,7 @@ public class User {
         this.role = role;
     }
 
+
     public UserStatus getStatus() {
         return status;
     }
@@ -116,6 +109,7 @@ public class User {
     public void setStatus(UserStatus status) {
         this.status = status;
     }
+
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

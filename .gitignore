@@ -1,7 +1,5 @@
 # Maven
 **/target/
-shelter-service/target/
-*-service/target/
 
 # IDE
 .vscode/
@@ -10,4 +8,7 @@ shelter-service/target/
 
 # Environment / secrets
 .env
-*.env
+**/node_modules/
+**/dist/
+*.log
+src_old_backup/
