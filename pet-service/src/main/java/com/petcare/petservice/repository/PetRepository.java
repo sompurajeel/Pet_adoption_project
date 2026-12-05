@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface PetRepository extends JpaRepository<Pet, Long>, JpaSpecificationExecutor<Pet> {
 
@@ -14,4 +16,6 @@ public interface PetRepository extends JpaRepository<Pet, Long>, JpaSpecificatio
     List<Pet> findByStatus(PetStatus status);
 
     List<Pet> findBySpeciesIgnoreCaseAndStatus(String species, PetStatus status);
+
+    Page<Pet> findAll(Pageable pageable);
 }

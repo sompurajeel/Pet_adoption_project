@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/pets")
+@RequestMapping({"/api/pets", "/api/v1/pets"})
 @RequiredArgsConstructor
 public class PetController {
 
@@ -32,6 +32,13 @@ public class PetController {
     @GetMapping
     public ResponseEntity<List<PetResponse>> getAllPets() {
         return ResponseEntity.ok(petService.getAllPets());
+    }
+
+    /** Versioned pageable listing; use ?page=0&size=20&sort=name,asc. */
+    @GetMapping("/page")
+    public ResponseEntity<org.springframework.data.domain.Page<PetResponse>> getPetsPage(
+            org.springframework.data.domain.Pageable pageable) {
+        return ResponseEntity.ok(petService.getPetsPage(pageable));
     }
 
     @GetMapping("/search")

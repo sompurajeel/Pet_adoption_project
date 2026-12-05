@@ -37,8 +37,14 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/api/users/register",
-                    "/api/users/login"
+                    "/api/users/login",
+                    "/api/v1/users/register",
+                    "/api/v1/users/login"
                 ).permitAll()
+                .requestMatchers("/api/users/admin-ids", "/api/v1/users/admin-ids").authenticated()
+                .requestMatchers("/api/users", "/api/v1/users", "/api/users/*/status", "/api/v1/users/*/status").hasRole("ADMIN")
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/users/*", "/api/v1/users/*").authenticated()
+                .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/users/*", "/api/v1/users/*").authenticated()
                 .anyRequest().authenticated()
             )
 
@@ -49,6 +55,8 @@ public class SecurityConfig {
                         "Unauthorized"
                     );
                 })
+                .accessDeniedHandler((request, response, denied) ->
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "Forbidden"))
             )
 
             .addFilterBefore(

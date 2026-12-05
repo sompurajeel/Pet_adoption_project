@@ -17,4 +17,6 @@ public interface AdoptionRequestRepository extends JpaRepository<AdoptionRequest
     List<AdoptionRequest> findByStatus(AdoptionStatus status);
 
     boolean existsByPetIdAndAdopterIdAndStatus(Long petId, Long adopterId, AdoptionStatus status);
+
+    java.util.Optional<AdoptionRequest> findByIdempotencyKey(String idempotencyKey);
 }

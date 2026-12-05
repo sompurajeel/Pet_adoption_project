@@ -8,20 +8,29 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/adoption-requests")
+@RequestMapping({"/api/adoption-requests", "/api/v1/adoption-requests"})
 @RequiredArgsConstructor
 public class AdoptionRequestController {
 
     private final AdoptionRequestService adoptionRequestService;
 
     @PostMapping
-    public ResponseEntity<AdoptionResponseDto> createRequest(@Valid @RequestBody AdoptionRequestDto dto) {
-        return new ResponseEntity<>(adoptionRequestService.createRequest(dto), HttpStatus.CREATED);
+    public ResponseEntity<AdoptionResponseDto> createRequest(
+            @Valid @RequestBody AdoptionRequestDto dto,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            Authentication auth) {
+        requireOwnerOrAdmin(auth, dto.getAdopterId());
+        boolean retry = idempotencyKey != null
+                && adoptionRequestService.hasIdempotencyKey(idempotencyKey);
+        AdoptionResponseDto response = adoptionRequestService.createRequest(dto, idempotencyKey);
+        return ResponseEntity.status(retry ? HttpStatus.OK : HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/{id}")
@@ -35,7 +44,8 @@ public class AdoptionRequestController {
     }
 
     @GetMapping("/adopter/{adopterId}")
-    public ResponseEntity<List<AdoptionResponseDto>> getByAdopter(@PathVariable Long adopterId) {
+    public ResponseEntity<List<AdoptionResponseDto>> getByAdopter(@PathVariable Long adopterId, Authentication auth) {
+        requireOwnerOrAdmin(auth, adopterId);
         return ResponseEntity.ok(adoptionRequestService.getByAdopter(adopterId));
     }
 
@@ -59,7 +69,17 @@ public class AdoptionRequestController {
     }
 
     @PutMapping("/{id}/cancel")
-    public ResponseEntity<AdoptionResponseDto> cancel(@PathVariable Long id) {
+    public ResponseEntity<AdoptionResponseDto> cancel(@PathVariable Long id, Authentication auth) {
+        var request = adoptionRequestService.getById(id);
+        requireOwnerOrAdmin(auth, request.getAdopterId());
         return ResponseEntity.ok(adoptionRequestService.cancel(id));
+    }
+
+    private void requireOwnerOrAdmin(Authentication auth, Long adopterId) {
+        if (auth == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) return;
+        Object userId = auth.getDetails();
+        if (userId == null || !adopterId.equals(Long.valueOf(userId.toString())))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Adoption requests belong to another user");
     }
 }

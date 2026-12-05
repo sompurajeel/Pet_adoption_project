@@ -11,11 +11,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class PetService {
+
+    private static final Logger log = LoggerFactory.getLogger(PetService.class);
 
     private final PetRepository petRepository;
 
@@ -32,7 +38,9 @@ public class PetService {
                 .status(PetStatus.AVAILABLE)
                 .build();
 
-        return toResponse(petRepository.save(pet));
+        Pet saved = petRepository.save(pet);
+        log.info("Created pet listing id={} shelterId={}", saved.getId(), saved.getShelterId());
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -46,7 +54,13 @@ public class PetService {
     }
 
     @Transactional(readOnly = true)
+    public Page<PetResponse> getPetsPage(Pageable pageable) {
+        return petRepository.findAll(pageable).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public List<PetResponse> searchPets(String species, PetStatus status) {
+        log.debug("Searching pet listings species={} status={}", species, status);
         List<Pet> pets;
         if (species != null && status != null) {
             pets = petRepository.findBySpeciesIgnoreCaseAndStatus(species, status);
@@ -88,7 +102,10 @@ public class PetService {
 
     private Pet findPetOrThrow(Long id) {
         return petRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Pet not found with id: " + id));
+                .orElseThrow(() -> {
+                    log.warn("Pet listing not found id={}", id);
+                    return new ResourceNotFoundException("Pet not found with id: " + id);
+                });
     }
 
     private PetResponse toResponse(Pet pet) {

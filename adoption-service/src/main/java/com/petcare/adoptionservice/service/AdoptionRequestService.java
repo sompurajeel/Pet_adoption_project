@@ -14,16 +14,43 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class AdoptionRequestService {
 
+    private static final Logger log = LoggerFactory.getLogger(AdoptionRequestService.class);
+
     private final AdoptionRequestRepository adoptionRequestRepository;
     private final PetServiceClient petServiceClient;
 
+    public boolean hasIdempotencyKey(String key) {
+        return key != null && adoptionRequestRepository.findByIdempotencyKey(key.trim()).isPresent();
+    }
+
     public AdoptionResponseDto createRequest(AdoptionRequestDto dto) {
+        return createRequest(dto, null);
+    }
+
+    public AdoptionResponseDto createRequest(AdoptionRequestDto dto, String idempotencyKey) {
+        String key = idempotencyKey == null ? null : idempotencyKey.trim();
+        if (key != null && key.isEmpty()) key = null;
+        if (key != null) {
+            if (key.length() > 100) throw new InvalidRequestException("Idempotency-Key must be at most 100 characters");
+            var existing = adoptionRequestRepository.findByIdempotencyKey(key);
+            if (existing.isPresent()) {
+                AdoptionRequest prior = existing.get();
+                boolean sameRequest = prior.getPetId().equals(dto.getPetId())
+                        && prior.getAdopterId().equals(dto.getAdopterId())
+                        && prior.getShelterId().equals(dto.getShelterId())
+                        && java.util.Objects.equals(prior.getMessage(), dto.getMessage());
+                if (!sameRequest) throw new InvalidRequestException("Idempotency-Key was already used for a different request");
+                return toResponse(prior);
+            }
+        }
         boolean alreadyPending = adoptionRequestRepository
                 .existsByPetIdAndAdopterIdAndStatus(dto.getPetId(), dto.getAdopterId(), AdoptionStatus.PENDING);
 
@@ -37,10 +64,12 @@ public class AdoptionRequestService {
                 .adopterId(dto.getAdopterId())
                 .shelterId(dto.getShelterId())
                 .message(dto.getMessage())
+                .idempotencyKey(key)
                 .status(AdoptionStatus.PENDING)
                 .build();
 
         AdoptionRequest saved = adoptionRequestRepository.save(request);
+        log.info("Created adoption request id={} petId={} adopterId={}", saved.getId(), saved.getPetId(), saved.getAdopterId());
         petServiceClient.markPetAsPendingAdoption(dto.getPetId());
         return toResponse(saved);
     }

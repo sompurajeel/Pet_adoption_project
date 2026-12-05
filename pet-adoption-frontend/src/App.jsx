@@ -1,290 +1,69 @@
-import { useState } from "react";
-import axios from "axios";
-import "./App.css";
+import AdminLayout from "./admin/AdminLayout.jsx";
+import AdminPets from "./admin/AdminPets.jsx";
+import AdminRequests from "./admin/AdminRequests.jsx";
+import AdminShelters from "./admin/AdminShelters.jsx";
+import AdminHelpRequests from "./admin/AdminHelpRequests.jsx";
+import AdminUsers from "./admin/AdminUsers.jsx";
+import Dashboard from "./admin/Dashboard.jsx";
+import Navbar from "./components/Navbar.jsx";
+import About from "./pages/About.jsx";
+import { Login, Register } from "./pages/Auth.jsx";
+import Home from "./pages/Home.jsx";
+import HelpPets from "./pages/HelpPets.jsx";
+import MyRequests from "./pages/MyRequests.jsx";
+import Pets from "./pages/Pets.jsx";
+import Shelters from "./pages/Shelters.jsx";
+import { Link, useRoute } from "./router.jsx";
 
-const API = "http://localhost:8080";
+const ADMIN = {
+  "/admin": Dashboard,
+  "/admin/requests": AdminRequests,
+  "/admin/pets": AdminPets,
+  "/admin/shelters": AdminShelters,
+  "/admin/help-requests": AdminHelpRequests,
+  "/admin/users": AdminUsers,
+};
 
-function App() {
-  const [page, setPage] = useState("home");
+const PUBLIC = {
+  "/": Home,
+  "/pets": Pets,
+  "/shelters": Shelters,
+  "/help-pets": HelpPets,
+  "/about": About,
+  "/my-requests": MyRequests,
+  "/login": Login,
+  "/register": Register,
+};
 
-  // Login states
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
+export default function App() {
+  const path = useRoute().replace(/\/$/, "") || "/";
 
-  // Register states
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [password, setPassword] = useState("");
+  if (path.startsWith("/admin")) {
+    const Page = ADMIN[path];
+    return <AdminLayout>{Page ? <Page /> : <NotFound />}</AdminLayout>;
+  }
 
-  const [message, setMessage] = useState("");
-
-  // REGISTER
-  const handleRegister = async () => {
-    try {
-      const response = await axios.post(`${API}/api/users/register`, {
-        name,
-        email,
-        phone,
-        address,
-        password,
-        role: "USER",
-        status: "ACTIVE"
-      });
-
-      console.log("Register Response:", response.data);
-
-      setMessage("Registration successful! Please login.");
-      setPage("login");
-
-    } catch (error) {
-      console.error("Register Error:", error);
-      setMessage(
-        error.response?.data?.message ||
-        "Registration failed. Please check backend."
-      );
-    }
-  };
-
-  // LOGIN
-  const handleLogin = async () => {
-    try {
-      const response = await axios.post(`${API}/api/users/login`, {
-        email: loginEmail,
-        password: loginPassword
-      });
-
-      console.log("Login Response:", response.data);
-
-      setMessage("Login successful! 🎉");
-
-    } catch (error) {
-      console.error("Login Error:", error);
-      setMessage(
-        error.response?.data?.message ||
-        "Login failed. Please check email and password."
-      );
-    }
-  };
-
+  const Page = PUBLIC[path] || NotFound;
   return (
-    <div>
-
-      {/* NAVBAR */}
-      <nav className="navbar">
-        <div className="logo">🐾 Pet Adoption</div>
-
-        <div className="nav-links">
-          <button onClick={() => setPage("home")}>Home</button>
-          <button onClick={() => setPage("pets")}>Pets</button>
-          <button onClick={() => setPage("about")}>About</button>
-          <button onClick={() => setPage("login")}>Login</button>
-          <button onClick={() => setPage("register")}>Register</button>
-        </div>
-      </nav>
-
-      {/* MESSAGE */}
-      {message && (
-        <div className="message">
-          {message}
-        </div>
-      )}
-
-      {/* HOME PAGE */}
-      {page === "home" && (
-        <section className="hero">
-          <h1>Find Your New Best Friend 🐶🐱</h1>
-
-          <p>
-            Give a loving pet a forever home and make a difference.
-          </p>
-
-          <button
-            className="main-btn"
-            onClick={() => setPage("pets")}
-          >
-            Browse Pets
-          </button>
-        </section>
-      )}
-
-      {/* PETS PAGE */}
-      {page === "pets" && (
-        <section className="page-section">
-          <h2>🐾 Available Pets</h2>
-
-          <div className="pet-grid">
-
-            <div className="pet-card">
-              <img
-                src="/images/buddy.jpg"
-                alt="Buddy"
-              />
-
-              <h3>Buddy</h3>
-              <p>Friendly Dog</p>
-
-              <button>View Details</button>
-            </div>
-
-            <div className="pet-card">
-              <img
-                src="/images/milo.jpg"
-                alt="Milo"
-              />
-
-              <h3>Milo</h3>
-              <p>Playful Cat</p>
-
-              <button>View Details</button>
-            </div>
-
-            <div className="pet-card">
-              <img
-                src="/images/rocky.jpg"
-                alt="Rocky"
-              />
-
-              <h3>Rocky</h3>
-              <p>Active Dog</p>
-
-              <button>View Details</button>
-            </div>
-
-          </div>
-        </section>
-      )}
-
-      {/* LOGIN PAGE */}
-      {page === "login" && (
-        <section className="form-section">
-
-          <h2>Login</h2>
-
-          <input
-            type="email"
-            placeholder="Enter Email"
-            value={loginEmail}
-            onChange={(e) => setLoginEmail(e.target.value)}
-          />
-
-          <input
-            type="password"
-            placeholder="Enter Password"
-            value={loginPassword}
-            onChange={(e) => setLoginPassword(e.target.value)}
-          />
-
-          <button
-            className="main-btn"
-            onClick={handleLogin}
-          >
-            Login
-          </button>
-
-          <p>
-            Don't have an account?{" "}
-            <span onClick={() => setPage("register")}>
-              Register
-            </span>
-          </p>
-
-        </section>
-      )}
-
-      {/* REGISTER PAGE */}
-      {page === "register" && (
-        <section className="form-section">
-
-          <h2>Create Account</h2>
-
-          <input
-            type="text"
-            placeholder="Full Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          <input
-            type="text"
-            placeholder="Phone Number"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-
-          <input
-            type="text"
-            placeholder="Address"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
-
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-
-          <button
-            className="main-btn"
-            onClick={handleRegister}
-          >
-            Register
-          </button>
-
-          <p>
-            Already have an account?{" "}
-            <span onClick={() => setPage("login")}>
-              Login
-            </span>
-          </p>
-
-        </section>
-      )}
-
-      {/* ABOUT PAGE */}
-      {page === "about" && (
-        <section className="page-section about">
-
-          <h2>About Pet Adoption</h2>
-
-          <p>
-            Our Pet Adoption Platform connects pet adopters
-            with shelters and helps users find loving pets
-            for adoption.
-          </p>
-
-          <p>
-            Users can search pets, view pet details,
-            submit adoption requests and access pet-care
-            services.
-          </p>
-
-        </section>
-      )}
-
-      {/* FOOTER */}
-      <footer>
-
-        <p>📧 petadoption@gmail.com</p>
-
-        <p>
-          © 2026 Pet Adoption Platform
-        </p>
-
+    <>
+      <Navbar />
+      <main>
+        <Page />
+      </main>
+      <footer className="footer">
+        <span>© 2026 Pet Adoption Platform</span>
+        <span>petadoption@gmail.com</span>
       </footer>
-
-    </div>
+    </>
   );
 }
 
-export default App;
+function NotFound() {
+  return (
+    <section className="auth">
+      <h1>Page not found</h1>
+      <p className="muted">That address doesn't lead anywhere.</p>
+      <Link to="/" className="btn primary">Go to the home page</Link>
+    </section>
+  );
+}

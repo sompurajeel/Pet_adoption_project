@@ -1,0 +1,131 @@
+name: pet-adoption
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [backend]
+
+  service-registry:
+    build: ./service-registry
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+    expose: ["8761"]
+    networks: [backend]
+
+  user-service:
+    build: ./user-service
+    restart: unless-stopped
+    environment: &service-env
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: mysql
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_URL: jdbc:mysql://mysql:3306/user_service_db?createDatabaseIfNotExist=true
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in .env}
+      EUREKA_URL: http://service-registry:8761/eureka/
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@petcare.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+    depends_on:
+      mysql: {condition: service_healthy}
+      service-registry: {condition: service_started}
+    expose: ["8081"]
+    networks: [backend]
+
+  pet-service:
+    build: ./pet-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:mysql://mysql:3306/petcare_pets?createDatabaseIfNotExist=true
+    depends_on:
+      mysql: {condition: service_healthy}
+    expose: ["8082"]
+    networks: [backend]
+
+  adoption-service:
+    build: ./adoption-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:mysql://mysql:3306/petcare_adoptions?createDatabaseIfNotExist=true
+      PET_SERVICE_URL: http://pet-service:8082
+    depends_on:
+      mysql: {condition: service_healthy}
+      pet-service: {condition: service_started}
+    expose: ["8083"]
+    networks: [backend]
+
+  shelter-service:
+    build: ./shelter-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:mysql://mysql:3306/petcare_shelters?createDatabaseIfNotExist=true
+    depends_on:
+      mysql: {condition: service_healthy}
+      service-registry: {condition: service_started}
+    expose: ["8084"]
+    networks: [backend]
+
+  notification-service:
+    build: ./notification-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:mysql://mysql:3306/petcare_notifications?createDatabaseIfNotExist=true
+    depends_on:
+      mysql: {condition: service_healthy}
+    expose: ["8085"]
+    networks: [backend]
+
+  api-gateway:
+    build: ./api-gateway
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      USER_SERVICE_URL: http://user-service:8081
+      PET_SERVICE_URL: http://pet-service:8082
+      ADOPTION_SERVICE_URL: http://adoption-service:8083
+      SHELTER_SERVICE_URL: http://shelter-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      EUREKA_URL: http://service-registry:8761/eureka/
+    depends_on:
+      - user-service
+      - pet-service
+      - adoption-service
+      - shelter-service
+      - notification-service
+    expose: ["8080"]
+    networks: [backend]
+
+  frontend:
+    build:
+      context: ./pet-adoption-frontend
+      args:
+        VITE_API_BASE_URL: ""
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8088}:80"
+    networks: [backend]
+
+volumes:
+  mysql-data:
+
+networks:
+  backend:
+    driver: bridge

@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class UserService {
@@ -34,8 +35,12 @@ public class UserService {
     // Register User
     public User registerUser(User user) {
 
+        validateRegistration(user);
+        user.setEmail(user.getEmail().trim());
+        user.setName(user.getName().trim());
+
         if (userRepository.existsByEmail(user.getEmail())) {
-            throw new RuntimeException("Email already registered");
+            throw new IllegalStateException("Email already registered");
         }
 
         user.setPassword(passwordEncoder.encode(user.getPassword()));
@@ -46,10 +51,41 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    private void validateRegistration(User user) {
+        String name = user.getName() == null ? "" : user.getName().trim();
+        String email = user.getEmail() == null ? "" : user.getEmail().trim();
+        String phone = user.getPhone() == null ? "" : user.getPhone().trim();
+        String password = user.getPassword() == null ? "" : user.getPassword();
+
+        if (name.length() < 2 || name.length() > 60) {
+            throw new IllegalArgumentException("Name must be between 2 and 60 characters");
+        }
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$") || email.length() > 254) {
+            throw new IllegalArgumentException("Enter a valid email address");
+        }
+        int digits = phone.replaceAll("\\D", "").length();
+        if (digits < 10 || digits > 13) {
+            throw new IllegalArgumentException("Enter a valid phone number with 10 to 13 digits");
+        }
+        if (password.length() < 8 || password.length() > 64
+                || !password.matches(".*[a-z].*")
+                || !password.matches(".*[A-Z].*")
+                || !password.matches(".*[0-9].*")
+                || !password.matches(".*[^A-Za-z0-9].*")) {
+            throw new IllegalArgumentException(
+                    "Password must be 8-64 characters with upper and lower case letters, a number and a special character");
+        }
+    }
+
     // Login User
     public LoginResponse loginUser(LoginRequest loginRequest) {
 
-        User user = userRepository.findByEmail(loginRequest.getEmail())
+        if (loginRequest.getEmail() == null || loginRequest.getEmail().isBlank()
+                || loginRequest.getPassword() == null || loginRequest.getPassword().isEmpty()) {
+            throw new IllegalArgumentException("Email and password are required");
+        }
+
+        User user = userRepository.findByEmail(loginRequest.getEmail().trim())
                 .orElseThrow(() ->
                         new InvalidCredentialsException(
                                 "Invalid email or password"));
@@ -62,7 +98,13 @@ public class UserService {
                     "Invalid email or password");
         }
 
-        String token = jwtService.generateToken(user.getEmail());
+        if (user.getStatus() == UserStatus.INACTIVE
+                || user.getStatus() == UserStatus.REJECTED) {
+            throw new InvalidCredentialsException(
+                    "This account is disabled. Contact an administrator.");
+        }
+
+        String token = jwtService.generateToken(user.getEmail(), user.getRole().name(), user.getId());
 
         UserResponse userResponse = new UserResponse(
                 user.getId(),
@@ -104,4 +146,33 @@ public User updateUser(Long id, User updatedUser) {
 
     return userRepository.save(existingUser);
 }
+
+    // Admin helpers
+    public boolean isAdmin(String email) {
+        return email != null && userRepository.findByEmail(email)
+                .map(u -> u.getRole() == Role.ADMIN)
+                .orElse(false);
+    }
+
+    public List<UserResponse> listUsers() {
+        return userRepository.findAll().stream()
+                .map(u -> new UserResponse(u.getId(), u.getName(), u.getEmail(),
+                        u.getPhone(), u.getRole(), u.getStatus()))
+                .toList();
+    }
+
+    public List<Long> listAdminIds() {
+        return userRepository.findAll().stream()
+                .filter(user -> user.getRole() == Role.ADMIN)
+                .map(User::getId)
+                .toList();
+    }
+
+    public UserResponse updateStatus(Long id, UserStatus status) {
+        User user = getUserById(id);
+        user.setStatus(status);
+        User saved = userRepository.save(user);
+        return new UserResponse(saved.getId(), saved.getName(), saved.getEmail(),
+                saved.getPhone(), saved.getRole(), saved.getStatus());
+    }
 }
